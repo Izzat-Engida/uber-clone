@@ -1,3 +1,4 @@
+import { neon } from '@neondatabase/serverless';
 export async function GET(){
     try{
         const sql=neon(`${process.env.NEON}`)

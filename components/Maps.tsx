@@ -1,7 +1,7 @@
 import { useDriverStore, useLocationStore } from '@/store';
 import { View, StyleSheet, ActivityIndicator ,Text} from 'react-native';
 import MapView, {Marker, PROVIDER_DEFAULT } from 'react-native-maps';
-import { calculateRegion, generateMarkersFromData } from '@/lib/map';
+import { calculateDriverTimes, calculateRegion, generateMarkersFromData } from '@/lib/map';
 import { useEffect,useState } from 'react';
 import { Driver, MarkerData } from '@/types/type';
 import { icons } from '@/constants';
@@ -32,9 +32,17 @@ const Maps = () => {
   },[drivers])
   useEffect(()=>{
     if(marker.length>0 && destinationLatitude!==undefined && destinationLongitude!==undefined){
-      
+      calculateDriverTimes({
+        markers:marker,
+        userLatitude,
+        userLongitude,
+        destinationLatitude,
+        destinationLongitude
+      }).then((drivers)=>{
+        setDrivers(drivers as MarkerData[])
+      })
     }
-  })
+  },[marker,destinationLatitude,destinationLongitude])
   const {selectedDriver,setDrivers}=useDriverStore()
   const region = calculateRegion({
     userLongitude,
