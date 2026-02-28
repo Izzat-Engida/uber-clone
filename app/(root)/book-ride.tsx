@@ -5,6 +5,7 @@ import { useDriverStore, useLocationStore } from '@/store'
 import { icons } from '@/constants'
 import { formatTime } from '@/lib/utils'
 import { useUser } from '@clerk/clerk-expo'
+import Payment from '@/components/Payment'
 
 const BookRide = () => {
   const {user}=useUser()
@@ -73,6 +74,13 @@ const BookRide = () => {
           </View>
         </View>
       </View>
+      <Payment
+      fullName={user?.fullName!}
+      email={user?.emailAddresses[0].emailAddress!}
+      amount={detail?.price || '0'}
+      driverId={detail?.id!}
+      rideTime={detail?.time!}
+      />
       </>
     </RideLayout>
   )

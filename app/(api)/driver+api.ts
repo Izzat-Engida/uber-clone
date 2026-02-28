@@ -1,0 +1,13 @@
+export async function GET(){
+    try{
+        const sql=neon(`${process.env.NEON}`)
+        const response=await sql`
+        SELECT * FROM drivers
+        `
+        return Response.json({data:response})
+
+    }catch(error){
+        console.log(error);
+        return Response.json({error:error})
+    }
+}
