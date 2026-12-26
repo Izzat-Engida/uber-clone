@@ -3,10 +3,9 @@ import React, { useState } from 'react';
 import { icons, images } from '@/constants';
 import InputField from '@/components/InputField';
 import CustomButton from '@/components/CustomButton';
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import OAuth from '@/components/OAuth';
 import { useSignUp } from '@clerk/clerk-expo';
-import { fetchAPI } from '@/lib/fetch';
 
 const SignUp = () => {
   const [form, setForm] = useState({
@@ -36,20 +35,8 @@ const SignUp = () => {
 
       
       if (signUpAttempt.createdSessionId) {
-        await fetchAPI('/(api)/user',{
-          method:'POST',
-          headers:{ 'Content-Type': 'application/json' },
-          body:JSON.stringify({
-            name:form.name,
-            email:form.email,
-            clerkId:signUpAttempt.createdUserId
-          })
-        })
-      
+        // The (auth) layout redirects home once the session is active
         await setActive({ session: signUpAttempt.createdSessionId });
-
-        
-        router.replace('/(root)/(tabs)/home'); 
       } else {
  
         setErrorMsg('Account created but could not sign in automatically.');

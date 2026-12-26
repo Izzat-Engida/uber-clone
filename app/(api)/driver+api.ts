@@ -1,14 +1,8 @@
-import { neon } from '@neondatabase/serverless';
-export async function GET(){
-    try{
-        const sql=neon(`${process.env.NEON}`)
-        const response=await sql`
-        SELECT * FROM drivers
-        `
-        return Response.json({data:response})
+import { withUser } from "@/lib/server/auth";
+import { getNearbyDrivers, parsePoint } from "@/lib/server/pricing";
 
-    }catch(error){
-        console.log(error);
-        return Response.json({error:error})
-    }
-}
+export const GET = withUser(async (request) => {
+  const query = new URL(request.url).searchParams;
+  const near = parsePoint(query.get("latitude"), query.get("longitude"));
+  return Response.json({ data: await getNearbyDrivers(near) });
+});

@@ -3,15 +3,24 @@ import React from 'react'
 import RideLayout from '@/components/RideLayout'
 import { useDriverStore, useLocationStore } from '@/store'
 import { icons } from '@/constants'
-import { formatTime } from '@/lib/utils'
+import { formatPrice, formatTime } from '@/lib/utils'
 import { useUser } from '@clerk/clerk-expo'
 import Payment from '@/components/Payment'
+import StatusMessage from '@/components/StatusMessage'
 
 const BookRide = () => {
   const {user}=useUser()
   const { selectedDriver, drivers } = useDriverStore()
   const { userAddress, destinationAddress } = useLocationStore()
   const detail = drivers.find((driver) => driver.id === selectedDriver)
+
+  if (!detail) {
+    return (
+      <RideLayout title="Book Ride">
+        <StatusMessage text="Go back and choose a driver first." />
+      </RideLayout>
+    )
+  }
 
   return (
     <RideLayout title="Book Ride">
@@ -23,15 +32,15 @@ const BookRide = () => {
   
         <View style={styles.imageContainer}>
           <Image
-            source={{ uri: detail?.profile_image_url }}
+            source={{ uri: detail.profile_image_url }}
             style={styles.driverImage}
           />
           <View style={styles.driverInfoRow}>
             <Text style={styles.driverName}>
-              {detail?.first_name} {detail?.last_name}
+              {detail.first_name} {detail.last_name}
             </Text>
             <Image source={icons.star} style={styles.starIcon} />
-            <Text style={styles.rating}>{detail?.rating}</Text>
+            <Text style={styles.rating}>{detail.rating}</Text>
           </View>
         </View>
 
@@ -40,20 +49,20 @@ const BookRide = () => {
           <View style={styles.row}>
             <Text style={styles.label}>Ride Price</Text>
             <Text style={styles.price}>
-              ${detail?.price ?? 20}
+              {formatPrice(detail.price)}
             </Text>
           </View>
 
           <View style={styles.row}>
-            <Text style={styles.label}>Pickup Time</Text>
+            <Text style={styles.label}>Trip Time</Text>
             <Text style={styles.value}>
-              {formatTime(detail?.time || 5)}
+              {formatTime(detail.time)}
             </Text>
           </View>
 
           <View style={styles.row}>
             <Text style={styles.label}>Car Seats</Text>
-            <Text style={styles.value}>{detail?.car_seats}</Text>
+            <Text style={styles.value}>{detail.car_seats}</Text>
           </View>
         </View>
 
@@ -75,11 +84,9 @@ const BookRide = () => {
         </View>
       </View>
       <Payment
-      fullName={user?.fullName!}
-      email={user?.emailAddresses[0].emailAddress!}
-      amount={detail?.price || '0'}
-      driverId={detail?.id!}
-      rideTime={detail?.time!}
+      fullName={user?.fullName ?? ''}
+      email={user?.primaryEmailAddress?.emailAddress ?? ''}
+      driver={detail}
       />
       </>
     </RideLayout>

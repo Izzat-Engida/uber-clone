@@ -1,52 +1,42 @@
-import { create } from 'zustand';
-import { DriverStore, LocationStore, MarkerData } from '@/types/type';
+import { create } from "zustand";
+import { DriverStore, LocationStore } from "@/types/type";
+
+export const useDriverStore = create<DriverStore>((set) => ({
+  drivers: [],
+  route: [],
+  selectedDriver: null,
+  setSelectedDriver: (driverId) => set({ selectedDriver: driverId }),
+  setQuotes: ({ drivers, route }) => set({ drivers, route, selectedDriver: null }),
+  clearQuotes: () => set({ drivers: [], route: [], selectedDriver: null }),
+}));
 
 export const useLocationStore = create<LocationStore>((set) => ({
   userAddress: null,
-  userLongitude: null,
   userLatitude: null,
-
+  userLongitude: null,
+  destinationAddress: null,
   destinationLatitude: null,
   destinationLongitude: null,
-  destinationAddress: null,
 
-  setUserLocation: ({
-    latitude,
-    longitude,
-    address,
-  }: {
-    latitude: number;
-    longitude: number;
-    address: string;
-  }) =>
-    set(() => ({
-      userLatitude: latitude,
-      userLongitude: longitude,
-      userAddress: address,
-    })),
-
-  setDestinationLocation: ({
-    latitude,
-    longitude,
-    address,
-  }: {
-    latitude: number;
-    longitude: number;
-    address: string;
-  }) =>
-    set(() => ({
+  // Prices belong to one trip, so changing either end throws the old ones away.
+  setUserLocation: ({ latitude, longitude, address }) => {
+    useDriverStore.getState().clearQuotes();
+    set({ userLatitude: latitude, userLongitude: longitude, userAddress: address });
+  },
+  setDestinationLocation: ({ latitude, longitude, address }) => {
+    useDriverStore.getState().clearQuotes();
+    set({
       destinationLatitude: latitude,
       destinationLongitude: longitude,
       destinationAddress: address,
-    })),
+    });
+  },
+  clearDestination: () => {
+    useDriverStore.getState().clearQuotes();
+    set({
+      destinationLatitude: null,
+      destinationLongitude: null,
+      destinationAddress: null,
+    });
+  },
 }));
-
-export const useDriverStore=create<DriverStore>((set)=>({
-drivers:[] as MarkerData[],
-selectedDriver:null,
-setSelectedDriver:(driverId:number)=>set(()=>({
-  selectedDriver:driverId
-})),
-setDrivers:(drivers:MarkerData[])=>set(()=>({drivers:drivers})),
-clearSelectedDriver:()=>set(()=>({selectedDriver:null}))
-}))

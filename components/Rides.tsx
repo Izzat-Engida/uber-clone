@@ -1,15 +1,33 @@
-import { View, Text,StyleSheet,Image } from 'react-native'
-import React from 'react'
+import { View, Text,StyleSheet,Image,Alert } from 'react-native'
+import React, { useState } from 'react'
 import { Ride } from '@/types/type'
 import { icons } from '@/constants'
-import { formatDate, formatTime } from '@/lib/utils'
+import { useApi } from '@/lib/fetch'
+import { formatDate, formatPrice, formatTime } from '@/lib/utils'
+import CustomButton from './CustomButton'
 
 
 
 const Rides = ({ride:{
-   destination_longitude,destination_latitude,origin_address,destination_address
-   ,created_at,ride_time,driver,payment_status
-}}:{ride:Ride}) => {
+   ride_id,destination_longitude,destination_latitude,origin_address,destination_address
+   ,created_at,ride_time,fare_price,driver,payment_status
+},onChange}:{ride:Ride,onChange:()=>void}) => {
+  const api=useApi()
+  const [checking,setChecking]=useState(false)
+
+  const checkPayment=async()=>{
+    setChecking(true)
+    try{
+      const result=await api<{payment_status:string}>("/(api)/ride/verify",{ride_id})
+      if(result.payment_status==="paid") onChange()
+      else Alert.alert("Not paid yet","Chapa hasn't received a payment for this ride.")
+    }catch(error){
+      Alert.alert("Could not check payment",(error as Error).message)
+    }finally{
+      setChecking(false)
+    }
+  }
+
   return (
     <View style={styles.container}>
         <View style={styles.icontainer}>
@@ -23,11 +41,11 @@ const Rides = ({ride:{
         <View style={styles.iimage}>
             <View style={{display:"flex", flexDirection:"row",alignItems:"center",columnGap:2}}>
             <Image source={icons.to} style={{width:20,height:20}}/>
-            <Text numberOfLines={1} style={{fontSize:16,fontWeight:"bold"}}>{origin_address}</Text>
+            <Text numberOfLines={1} style={{flex:1,fontSize:16,fontWeight:"bold"}}>{origin_address}</Text>
             </View>
              <View style={{display:"flex", flexDirection:"row",alignItems:"center",columnGap:2}}>
             <Image source={icons.point} style={{width:20,height:20}}/>
-            <Text numberOfLines={1} style={{fontSize:16,fontWeight:"bold"}}>{destination_address}</Text>
+            <Text numberOfLines={1} style={{flex:1,fontSize:16,fontWeight:"bold"}}>{destination_address}</Text>
             </View>
 
         </View>
@@ -38,8 +56,16 @@ const Rides = ({ride:{
                     Date & Time
                 </Text>
                 <Text style={styles.secondtext}>
-                    {formatDate(created_at)}, {formatTime(ride_time)}
+                    {formatDate(created_at)}
                 </Text>
+                </View>
+                <View style={styles.isecond}>
+                    <Text style={styles.secondtext}>Trip Time</Text>
+                    <Text style={styles.secondtext}>{formatTime(ride_time)}</Text>
+                </View>
+                <View style={styles.isecond}>
+                    <Text style={styles.secondtext}>Price</Text>
+                    <Text style={styles.secondtext}>{formatPrice(fare_price)}</Text>
                 </View>
                 <View style={styles.isecond}>
                     <Text style={styles.secondtext}>Driver</Text>
@@ -53,6 +79,9 @@ const Rides = ({ride:{
                     <Text style={styles.secondtext}>Payment Status</Text>
                     <Text style={[styles.secondtext,{color:payment_status==="paid"?"green":"red"}]}>{payment_status}</Text>
                 </View>
+                {payment_status==="pending" && (
+                  <CustomButton title="Check payment" onPress={checkPayment} isLoading={checking}/>
+                )}
         </View>
         </View>
 

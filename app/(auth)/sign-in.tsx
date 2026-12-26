@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { icons, images } from '@/constants';
 import InputField from '@/components/InputField';
 import CustomButton from '@/components/CustomButton';
-import { Link, router } from 'expo-router';
+import { Link } from 'expo-router';
 import OAuth from '@/components/OAuth';
 import { useSignIn } from '@clerk/clerk-expo';
 
@@ -31,8 +31,8 @@ const SignIn = () => {
       });
 
       if (signInAttempt.status === 'complete') {
+        // The (auth) layout redirects home once the session is active
         await setActive({ session: signInAttempt.createdSessionId });
-        router.replace('/(root)/(tabs)/home');
       } else {
     
         console.log('Sign in not complete:', signInAttempt);
@@ -88,7 +88,7 @@ const SignIn = () => {
           <OAuth />
 
           <Link href="/(auth)/sign-up" style={styles.link}>
-            Don't have an account?{' '}
+            Don&apos;t have an account?{' '}
             <Text style={styles.linkHighlight}>Sign up</Text>
           </Link>
         </View>

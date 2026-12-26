@@ -1,123 +1,119 @@
-import { View, Text,Alert,Image } from 'react-native'
-import React,{use, useState} from 'react'
-import CustomButton from './CustomButton'
-import {router} from 'expo-router'
-import Modal  from 'react-native-modal';
-import * as WebBrowser from 'expo-web-browser';
-import { images } from '@/constants';
-import { useLocationStore } from '@/store';
-import { PaymentProps } from '@/types/type';
-import { useAuth } from '@clerk/clerk-expo';
-const Payment = ({
-    fullName,
-    email,
-    amount,
-    driverId,
-    rideTime,
-}:PaymentProps) => {
-    const {userId}=useAuth()
-    const [sucess,setSucess]=useState(false)
-    const chapaSecret = process.env.EXPO_PUBLIC_CHAPA_SECRET;
-    console.log("KEY:", chapaSecret);
-    const chapaPublic=process.env.EXPO_PUBLIC_CHAPA
-    const{
-        userAddress,
-        userLongitude,
-        userLatitude,
-        destinationAddress,
-        destinationLongitude,
-        destinationLatitude
+import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { useState } from "react";
+import { Image, StyleSheet, Text, View } from "react-native";
+import Modal from "react-native-modal";
+import { images } from "@/constants";
+import { useApi } from "@/lib/fetch";
+import { formatPrice } from "@/lib/utils";
+import { useLocationStore } from "@/store";
+import { PaymentProps } from "@/types/type";
+import CustomButton from "./CustomButton";
 
-    }=useLocationStore()
-    const paymentSheet=async ()=>{
-        const checkoutUrl=await initializaePayment()
-        if(!checkoutUrl) return;
-        await WebBrowser.openBrowserAsync(checkoutUrl)
+type Checkout = { ride_id: number; checkout_url: string };
 
-        await createRide();
-        setSucess(true)
+const Payment = ({ fullName, email, driver }: PaymentProps) => {
+  const api = useApi();
+  const [checkout, setCheckout] = useState<Checkout | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const location = useLocationStore();
+
+  const run = async (action: () => Promise<void>) => {
+    setIsLoading(true);
+    setMessage(null);
+    try {
+      await action();
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setIsLoading(false);
     }
-    const initializaePayment=async ()=>{
-        try{
-            const res=await fetch("https://api.chapa.co/v1/transaction/initialize",{
-                method:"POST",
-                headers:{
-                    Authorization:`Bearer ${chapaSecret}`,
-                    "Content-Type":"application/json"
-                },
-                body:JSON.stringify({
-                    amount:String(Math.max(1, Number(amount))),
-                    currency:"ETB",
-                    email:email,
-                    first_name:fullName,
-                    last_name:"user",
-                    tx_ref:"tx- "+Date.now(),
-                    return_url:"https://google.com",
-                })
-            })
-            const data=await res.json()
-            console.log(data)
-            if(data.status==="success"){
-                return data.data.checkout_url
-            }else{
-                Alert.alert("Initialization failed");
-                return null
-            }
-        }catch(err){
-            Alert.alert("Payment Error");
-                return null
-        }
-    }
-    const createRide=async ()=>{
+  };
 
-    await fetch("/(api)/ride/create", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        origin_address: userAddress,
-        destination_address: destinationAddress,
-        origin_latitude: userLatitude,
-        origin_longitude: userLongitude,
-        destination_latitude: destinationLatitude,
-        destination_longitude: destinationLongitude,
-        ride_time: rideTime.toFixed(0),
-        fare_price: parseInt(amount),
-        payment_status: "paid",
-        driver_id: driverId,
-        user_id: userId,
-      }),
+  const checkPayment = async (rideId: number) => {
+    const { payment_status } = await api<{ payment_status: string }>("/(api)/ride/verify", {
+      ride_id: rideId,
     });
-    }
+    if (payment_status === "paid") setSuccess(true);
+    else setMessage("We haven't received your payment yet.");
+  };
+
+  const pay = () =>
+    run(async () => {
+      let current = checkout;
+      if (!current) {
+        current = await api<Checkout>("/(api)/ride/create", {
+          origin_address: location.userAddress,
+          origin_latitude: location.userLatitude,
+          origin_longitude: location.userLongitude,
+          destination_address: location.destinationAddress,
+          destination_latitude: location.destinationLatitude,
+          destination_longitude: location.destinationLongitude,
+          driver_id: driver.id,
+          fare_price: driver.price,
+          name: fullName,
+          email,
+        });
+        setCheckout(current);
+      }
+      // Unlike openBrowserAsync, this waits for the page to close on Android too.
+      await WebBrowser.openAuthSessionAsync(current.checkout_url, null);
+      await checkPayment(current.ride_id);
+    });
+
+  const goHome = () => {
+    setSuccess(false);
+    router.dismissTo("/(root)/(tabs)/home");
+    location.clearDestination();
+  };
+
   return (
-    <>
-      <CustomButton title={"Confirm Pay"} style={{marginHorizontal:10}} onPress={paymentSheet} />
-      <Modal
-      isVisible={sucess}
-      onBackdropPress={() => setSucess(false)}
-      >
-        <View style={{display:"flex",flexDirection:"column", justifyContent:"center", alignItems:"center",backgroundColor:"white",padding:22,borderRadius:30}}>
-            <Image source={images.check} style={{width:100,height:100, marginTop:20}}/>
-            <Text style={{fontSize:22,textAlign:"center",marginTop:20}}>
-                Booking placed successfully
-            </Text>
-            <Text style={{fontSize:16,textAlign:"center",marginTop:15}}>
-                Your ride has been successfully booked.
-            </Text>
-            <CustomButton
-            title="Go Home"
-            onPress={()=>{
-                setSucess(false)
-                router.replace("/(root)/(tabs)/home")
-            }}
-            style={{marginTop:20}}
-            />
+    <View style={styles.container}>
+      {message && <Text style={styles.message}>{message}</Text>}
+      <CustomButton
+        title={checkout ? "Open payment page again" : `Pay ${formatPrice(driver.price)}`}
+        onPress={pay}
+        isLoading={isLoading}
+      />
+      {checkout && (
+        <CustomButton
+          title="I've paid, check again"
+          bgVariant="outline"
+          textVariant="outlineT"
+          disabled={isLoading}
+          onPress={() => run(() => checkPayment(checkout.ride_id))}
+        />
+      )}
+
+      <Modal isVisible={success} onBackdropPress={goHome} onBackButtonPress={goHome}>
+        <View style={styles.modal}>
+          <Image source={images.check} style={styles.check} />
+          <Text style={styles.title}>Booking placed successfully</Text>
+          <Text style={styles.subtitle}>
+            Your payment is confirmed and your ride with {driver.first_name} is booked.
+          </Text>
+          <CustomButton title="Go Home" onPress={goHome} />
         </View>
-
       </Modal>
-    </>
-  )
-}
+    </View>
+  );
+};
 
-export default Payment
+export default Payment;
+
+const styles = StyleSheet.create({
+  container: { gap: 12, marginTop: 10 },
+  message: { fontSize: 15, color: "#b45309", textAlign: "center" },
+  modal: {
+    alignItems: "center",
+    backgroundColor: "white",
+    padding: 24,
+    borderRadius: 30,
+    gap: 16,
+  },
+  check: { width: 100, height: 100 },
+  title: { fontSize: 22, textAlign: "center" },
+  subtitle: { fontSize: 16, textAlign: "center" },
+});

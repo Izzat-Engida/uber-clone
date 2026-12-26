@@ -1,5 +1,5 @@
-import { TouchableOpacity, Text, View, StyleSheet } from 'react-native';
-import React from 'react';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ButtonProps } from "@/types/type";
 
 const COLORS = {
   primary: "#007bff",
@@ -8,27 +8,41 @@ const COLORS = {
   default: "#FFFFFF",
   outline: "transparent",
   success: "#28a745",
-  outlineT:"black"
+  outlineT: "black",
 };
 
 const CustomButton = ({
-  onPress,
   title,
   bgVariant = "primary",
   textVariant = "default",
   IconLeft,
   IconRight,
+  isLoading = false,
+  disabled,
   style,
   ...props
-}) => {
+}: ButtonProps) => {
+  const inactive = disabled || isLoading;
   return (
     <TouchableOpacity
-      onPress={onPress}
-      style={[styles.button, { backgroundColor: COLORS[bgVariant] }, style]}
+      accessibilityRole="button"
       {...props}
+      disabled={inactive}
+      style={[
+        styles.button,
+        // Android draws a shadow through transparent buttons
+        bgVariant === "outline" && styles.outline,
+        { backgroundColor: COLORS[bgVariant] },
+        inactive && styles.inactive,
+        style,
+      ]}
     >
       <View style={styles.content}>
-        {IconLeft && <IconLeft style={styles.icon} />}
+        {isLoading ? (
+          <ActivityIndicator size="small" color={COLORS[textVariant]} />
+        ) : (
+          IconLeft && <IconLeft style={styles.icon} />
+        )}
         <Text style={[styles.text, { color: COLORS[textVariant] }]}>{title}</Text>
         {IconRight && <IconRight style={styles.icon} />}
       </View>
@@ -42,25 +56,23 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 12,
     shadowColor: "#a3a3a3",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.7,
     shadowRadius: 6,
     elevation: 4,
   },
-  content: {
-    flexDirection: "row",
-    alignItems: "center",
+  outline: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    elevation: 0,
+    shadowOpacity: 0,
   },
-  text: {
-    fontSize: 16,
-    marginHorizontal: 8,
-    fontWeight: "bold",
-  },
-  icon: {
-    marginHorizontal: 4,
-  },
+  inactive: { opacity: 0.6 },
+  content: { flexDirection: "row", alignItems: "center" },
+  text: { fontSize: 16, marginHorizontal: 8, fontWeight: "bold" },
+  icon: { marginHorizontal: 4 },
 });
 
 export default CustomButton;

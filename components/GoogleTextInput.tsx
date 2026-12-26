@@ -1,151 +1,112 @@
-import { useState } from "react";
-import {
-  View,
-  TextInput,
-  FlatList,
-  Text,
-  TouchableOpacity,
-  Image,
-} from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { icons } from "@/constants";
-import { GoogleInputProps } from "@/types/type";
+import { LocationInputProps } from "@/types/type";
 
-const OpenStreetInput = ({
-  icon,
+type Place = { place_id: string; lat: number; lon: number; formatted: string };
+
+const LocationInput = ({
+  icon = icons.search,
   initialLocation,
   containerStyle,
-  textInputBackgroundColor,
+  textInputBackgroundColor = "white",
   handlePress,
-}: GoogleInputProps) => {
+}: LocationInputProps) => {
   const [query, setQuery] = useState(initialLocation || "");
-  const [results, setResults] = useState<any[]>([]);
+  const [results, setResults] = useState<Place[]>([]);
+  const [message, setMessage] = useState("");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef(0);
 
-  const searchLocation = async (text: string) => {
-    setQuery(text);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-    if (text.length < 3) {
-      setResults([]);
-      return;
-    }
-
+  const search = async (text: string, request: number) => {
     try {
-     const response = await fetch(
-  `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(
-    text
-  )}&format=json&addressdetails=1&limit=5&countrycodes=et&accept-language=en`,
-  {
-    headers: {
-      "User-Agent": "uber-clone-app",
-      "Accept": "application/json",
-
-    },
-  }
-);
-      const data = await response.json();
-      setResults(data);
-    } catch (error) {
-      console.error("Location search error:", error);
+      const response = await fetch(
+        `https://api.geoapify.com/v1/geocode/autocomplete?text=${encodeURIComponent(
+          text,
+        )}&filter=countrycode:et&lang=en&limit=5&format=json&apiKey=${process.env.EXPO_PUBLIC_STATIC_MAP}`,
+      );
+      if (!response.ok) throw new Error(`Search failed: ${response.status}`);
+      const places: Place[] = (await response.json()).results ?? [];
+      if (request !== latest.current) return;
+      setResults(places);
+      setMessage(places.length ? "" : "No places found");
+    } catch {
+      if (request !== latest.current) return;
+      setResults([]);
+      setMessage("Search isn't working right now. Check your connection.");
     }
   };
 
-  return (
-    <View
-      style={[
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          position: "relative",
-          zIndex: 50,
-          borderRadius: 25,
-          marginBottom: 10,
-        },
-        containerStyle,
-      ]}
-    >
-      
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          backgroundColor: textInputBackgroundColor || "white",
-          borderRadius: 20,
-          marginHorizontal: 20,
-          width: "100%",
-          paddingHorizontal: 15,
-          shadowColor: "#d4d4d4",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.2,
-          shadowRadius: 4,
-          elevation: 3,
-        }}
-      >
-        <Image
-          source={icon ? icon : icons.search}
-          style={{ width: 15, height: 15 }}
-          resizeMode="contain"
-        />
+  const onChangeText = (text: string) => {
+    setQuery(text);
+    clearTimeout(timer.current);
+    const request = ++latest.current;
+    if (text.trim().length < 3) {
+      setResults([]);
+      setMessage("");
+      return;
+    }
+    timer.current = setTimeout(() => search(text.trim(), request), 400);
+  };
 
+  const choose = (place: Place) => {
+    setQuery(place.formatted);
+    setResults([]);
+    handlePress({ latitude: place.lat, longitude: place.lon, address: place.formatted });
+  };
+
+  return (
+    <View style={[styles.container, containerStyle]}>
+      <View style={[styles.inputRow, { backgroundColor: textInputBackgroundColor }]}>
+        <Image source={icon} style={styles.icon} resizeMode="contain" />
         <TextInput
           placeholder="Search"
           placeholderTextColor="gray"
           value={query}
-          onChangeText={searchLocation}
-          style={{
-            flex: 1,
-            fontSize: 16,
-            fontWeight: "600",
-            marginLeft: 10,
-            paddingVertical: 10,
-          }}
+          onChangeText={onChangeText}
+          style={styles.input}
         />
       </View>
 
-      {/* Dropdown */}
-      {results.length > 0 && (
-        <FlatList
-          data={results}
-          keyExtractor={(item) => item.place_id.toString()}
-          style={{
-            position: "absolute",
-            top: 60,
-            width: "90%",
-            backgroundColor: textInputBackgroundColor || "white",
-            borderRadius: 10,
-            shadowColor: "#d4d4d4",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.2,
-            shadowRadius: 4,
-            elevation: 5,
-            zIndex: 99,
-          }}
-          renderItem={({ item }) => (
+      {(results.length > 0 || message !== "") && (
+        <View style={[styles.results, { backgroundColor: textInputBackgroundColor }]}>
+          {results.map((place) => (
             <TouchableOpacity
-              style={{
-                padding: 12,
-                borderBottomWidth: 0.5,
-                borderBottomColor: "#eee",
-              }}
-              onPress={() => {
-                handlePress({
-                  latitude: parseFloat(item.lat),
-                  longitude: parseFloat(item.lon),
-                  address: item.display_name,
-                });
-
-                setQuery(item.display_name);
-                setResults([]);
-              }}
+              key={place.place_id}
+              style={styles.result}
+              onPress={() => choose(place)}
             >
-              <Text style={{ fontSize: 14 }}>
-                {item.display_name}
-              </Text>
+              <Text style={styles.resultText}>{place.formatted}</Text>
             </TouchableOpacity>
-          )}
-        />
+          ))}
+          {message !== "" && <Text style={[styles.result, styles.message]}>{message}</Text>}
+        </View>
       )}
     </View>
   );
 };
 
-export default OpenStreetInput;
+export default LocationInput;
+
+const styles = StyleSheet.create({
+  container: { borderRadius: 20, marginBottom: 10 },
+  inputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 20,
+    paddingHorizontal: 15,
+    shadowColor: "#d4d4d4",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  icon: { width: 15, height: 15 },
+  input: { flex: 1, fontSize: 16, fontWeight: "600", marginLeft: 10, paddingVertical: 10 },
+  results: { marginTop: 6, borderRadius: 10, overflow: "hidden" },
+  result: { padding: 12, borderBottomWidth: 0.5, borderBottomColor: "#eee" },
+  resultText: { fontSize: 14 },
+  message: { fontSize: 14, color: "gray" },
+});

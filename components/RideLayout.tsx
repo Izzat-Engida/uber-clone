@@ -1,74 +1,63 @@
-import { View, Text ,StyleSheet, TouchableOpacity, Image} from 'react-native'
-import React, { useRef } from 'react'
-import { GestureHandlerRootView } from 'react-native-gesture-handler'
-import { useRouter } from 'expo-router'
-import { icons } from '@/constants'
-import { SafeAreaView } from 'react-native-safe-area-context'
-import Maps from './Maps'
-import BottomSheet, {  BottomSheetView } from "@gorhom/bottom-sheet";
-const RideLayout = ({children,title}:{children:React.ReactNode,title?:string}) => {
-    const router=useRouter();
-    const bottomref=useRef<BottomSheet>(null);
+import BottomSheet, { BottomSheetScrollView } from "@gorhom/bottom-sheet";
+import { useRouter } from "expo-router";
+import { ReactNode } from "react";
+import { Image, StyleSheet, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { icons } from "@/constants";
+import { useDriverStore } from "@/store";
+import Maps from "./Maps";
+
+const SNAP_POINTS = ["45%", "85%"];
+
+const RideLayout = ({ children, title }: { children: ReactNode; title: string }) => {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const drivers = useDriverStore((state) => state.drivers);
+
   return (
-    
-    <GestureHandlerRootView style={{flex:1}}>
-        
-      <View style={styles.container}>
-        <View style={styles.c2}>
-        <View style={styles.c3}>
-            <TouchableOpacity onPress={()=>router.back()}>
-                <View style={{width:40,height:40,justifyContent:"center",alignItems:"center",backgroundColor:"white",borderRadius:50}}>
-                    <Image source={icons.backArrow} resizeMode='contain' style={{width:20,height:20}}/>
-                </View>
-            </TouchableOpacity>
-            <Text style={{fontSize:20,color:"black",marginLeft:16,fontWeight:"bold"}}>
-                {title || "Go Back"}
-            </Text>
-         
-        </View>
+    <GestureHandlerRootView style={styles.container}>
+      <Maps drivers={drivers} showTrip bottomPadding={height * 0.45 + 30} />
 
-            <Maps/>
-           
-        </View>
-        <BottomSheet  ref={bottomref} snapPoints={['40%','85%']} index={0}>
-            <BottomSheetView
-            style={{
-                flex:1,
-                padding:20
-            }}
-            >
-                {children}
-            </BottomSheetView>
-        </BottomSheet>
+      <View style={[styles.header, { top: insets.top + 10 }]}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.back}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Image source={icons.backArrow} resizeMode="contain" style={styles.backIcon} />
+        </TouchableOpacity>
+        <Text style={styles.title}>{title}</Text>
       </View>
-    </GestureHandlerRootView>
-   
-  )
-}
 
-export default RideLayout
-const styles=StyleSheet.create({
-    container:{
-        flex:1,
-        backgroundColor:"white",
-        
-    },
-    c2:{
-        display:"flex",
-        flexDirection:"column",
-        height:"100%",
-        backgroundColor:"rgb(37,99,235)",
-    },
-    c3:{
-        display:"flex",
-        flexDirection:"row",
-        zIndex:10,
-        top:40,
-        alignItems:"center",
-        justifyContent:"flex-start",
-        paddingHorizontal:16,
-        position:"absolute",
-        width:"100%",
-        
-    }
-})
+      <BottomSheet snapPoints={SNAP_POINTS} index={0} enableDynamicSizing={false}>
+        <BottomSheetScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 30 }}
+        >
+          {children}
+        </BottomSheetScrollView>
+      </BottomSheet>
+    </GestureHandlerRootView>
+  );
+};
+
+export default RideLayout;
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: "white" },
+  header: { position: "absolute", left: 16, flexDirection: "row", alignItems: "center" },
+  back: {
+    width: 40,
+    height: 40,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "white",
+    borderRadius: 20,
+    elevation: 3,
+  },
+  backIcon: { width: 20, height: 20 },
+  title: { fontSize: 20, color: "black", marginLeft: 16, fontWeight: "bold" },
+});
